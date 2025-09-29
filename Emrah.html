@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kuyumcu Hesap</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 12px; background: #f7f7f7; }
+    h1 { text-align: center; font-size: 26px; margin-bottom: 14px; }
+    label { display: block; margin-top: 12px; font-size: 16px; }
+    input, select { width: 100%; padding: 12px; font-size: 18px; margin-top: 6px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box }
+    button { margin-top: 18px; padding: 14px; font-size: 20px; width: 100%; background: #007bff; color: white; border: none; border-radius: 10px; }
+    .result { margin-top: 18px; padding: 14px; background: white; border-radius: 10px; font-size: 18px; box-shadow: 0px 2px 6px rgba(0,0,0,0.15); }
+    .muted { color:#555; font-size:14px }
+  </style>
+</head>
+<body>
+  <h1>Kuyumcu Hesap</h1>
+  <label>Gram:
+    <input type="number" id="gram" step="0.01" placeholder="Örn: 1.22">
+  </label>
+  <label>Ayar:
+    <select id="ayar">
+      <option value="0.585">14 Ayar (585)</option>
+      <option value="0.750">18 Ayar (750)</option>
+      <option value="0.916">22 Ayar (916)</option>
+      <option value="1">24 Ayar (999)</option>
+    </select>
+  </label>
+  <label>İşçilik (Has):
+    <input type="number" id="iscilik" step="0.01" placeholder="Örn: 0.50">
+  </label>
+  <label>Has Fiyatı (TL/gram) - otomatik güncelleme aktif ise boş bırakın:
+    <input type="number" id="fiyat" step="0.01" placeholder="Örn: 3500">
+  </label>
+  <label>Fire Oranı (% - opsiyonel):
+    <input type="number" id="fire" step="0.1" placeholder="Örn: 2">
+  </label>
+  <label class="muted">Seçenekler:</label>
+  <button id="cek">Güncel Has Çek ve Hesapla</button>
+  <button id="hesapBtn" style="background:#28a745; margin-top:10px">Sadece Hesapla</button>
+
+  <div class="result" id="sonuc"></div>
+  <div class="result" id="kar"></div>
+
+  <script>
+    // --- Otomatik altın fiyatı çeken fonksiyon (örnek) ---
+    async function fetchHasFiyati() {
+      try {
+        // Buraya güvenilir bir API koyacağız. Eğer API yoksa bu blok hata verebilir.
+        // ÖRNEK: Bu satırı kendi tercih ettiğin çalışan API ile değiştir.
+        const res = await fetch('https://api.genelpara.com/embed/doviz/gram-altin');
+        const data = await res.json();
+        // Bu API farklı yapıda dönebilir, burada örnek olarak data.satis ya da data.price kullanılabilir
+        // Kullandığın API'ye göre bu satırı uyarlaman gerekecek.
+        if (data && data.satis) {
+          document.getElementById('fiyat').value = parseFloat(data.satis);
+          return parseFloat(data.satis);
+        }
+        // Fallback: hata varsa null döndür
+        return null;
+      } catch (e) {
+        console.warn('Has fiyatı çekilemedi:', e);
+        return null;
+      }
+    }
+
+    function hesapla() {
+      let gram = parseFloat(document.getElementById("gram").value) || 0;
+      let ayar = parseFloat(document.getElementById("ayar").value);
+      let iscilik = parseFloat(document.getElementById("iscilik").value) || 0;
+      let fiyat = parseFloat(document.getElementById("fiyat").value) || 0;
+      let fire = parseFloat(document.getElementById("fire").value) || 0;
+
+      let hasMiktar = gram * ayar;
+      let fireKaybi = hasMiktar * (fire / 100);
+      let maliyetHas = hasMiktar + fireKaybi;
+      let maliyetTL = maliyetHas * fiyat;
+      let satisIsciliksizTL = hasMiktar * fiyat;
+      let satisHas = hasMiktar + iscilik;
+      let satisTL = satisHas * fiyat;
+      let iscilikKarTL = iscilik * fiyat;
+
+      document.getElementById("sonuc").innerHTML =
+        "İşçiliksiz Saf Fiyat: <b>" + satisIsciliksizTL.toFixed(2) + " TL</b><br>" +
+        "Maliyet (Fire dahil): <b>" + maliyetTL.toFixed(2) + " TL</b><br>" +
+        "Satış (İşçilikli): <b>" + satisTL.toFixed(2) + " TL</b><br>" +
+        "İşçilik Kârı: <b style='color:green;'>" + iscilikKarTL.toFixed(2) + " TL</b>";
+
+      let fark = satisTL - maliyetTL;
+      if (fark >= 0) {
+        document.getElementById("kar").innerHTML = "Toplam Kâr: <span style='color:green;'>" + fark.toFixed(2) + " TL</span>";
+      } else {
+        document.getElementById("kar").innerHTML = "Zarar: <span style='color:red;'>" + Math.abs(fark).toFixed(2) + " TL</span>";
+      }
+    }
+
+    // Button eventleri
+    document.getElementById('cek').addEventListener('click', async () => {
+      const fiyat = await fetchHasFiyati();
+      // Eğer fiyat çekildiyse hesapla, çekilemediyse sadece uyar
+      if (fiyat) hesapla(); else alert('Güncel has çekilemedi. Manuel girip "Sadece Hesapla" butonuna basın.');
+    });
+
+    document.getElementById('hesapBtn').addEventListener('click', hesapla);
+  </script>
+</body>
+</html>
